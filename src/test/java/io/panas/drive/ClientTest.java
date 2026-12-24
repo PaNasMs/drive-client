@@ -151,6 +151,32 @@ class ClientTest {
     }
 
     @Test
+    @EnabledIfSystemProperty(named = "panas.test.secrets", matches = "true")
+    void roundTripInSystemStore() throws IOException {
+        Secrets store = Secrets.system(temp);
+        store.put(id, TOKEN);
+        try {
+            assertEquals(TOKEN, Secrets.system(temp).get(id));
+        } finally {
+            store.remove(id);
+        }
+        assertThrows(IOException.class, () -> store.get(id));
+    }
+
+    @Test
+    void refusesWholeVolumeAndNestedFolders() throws IOException {
+        Settings settings = new Settings(home);
+        Path volume = local.getRoot();
+        Folder whole = new Folder(id, "Disk", address, volume, false, Mode.BOTH, List.of(), 0, false);
+        assertThrows(IOException.class, () -> settings.prepare(whole, null, "token", List.of()));
+        Pairing first = settings.prepare(folder(false), null, "token", List.of());
+        Path sub = Files.createDirectory(local.resolve("Sub"));
+        Folder nested = new Folder(UUID.randomUUID().toString(), "Sub", address, sub, true,
+                Mode.BOTH, List.of(), 0, false);
+        assertThrows(IOException.class, () -> settings.prepare(nested, null, "other", List.of(first)));
+    }
+
+    @Test
     void fullCopyRestartAndOfflineSwitch() throws Exception {
         try (Backend backend = backend()) {
             backend.save(folder(false), TOKEN);

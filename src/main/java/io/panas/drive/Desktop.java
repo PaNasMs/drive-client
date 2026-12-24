@@ -273,17 +273,21 @@ final class Desktop {
             return null;
         }, ignored -> refresh()));
         open.setDisable(folder.onDemand() && folder.paused());
+        Button versions = button(t("versions"), "secondary", () -> new ViewVersions(this, folder).show());
+        versions.setDisable(folder.paused());
         FlowPane actions = new FlowPane(8, 8, open, sync,
                 button(t(folder.paused() ? "resume" : "pause"), "secondary", () ->
                         runPage(() -> {
                             backend.pause(folder.id(), !folder.paused());
                             return null;
                         }, ignored -> render())),
-                button(t("versions"), "secondary", () -> new ViewVersions(this, folder).show()),
+                versions,
                 button(t("edit"), "secondary", () -> new ViewFolder(this, folder).show()),
                 button(t("remove"), "secondary", () -> remove(folder)));
         if (folder.onDemand()) {
-            actions.getChildren().add(button(t("freeSpace"), "secondary", () -> freeSpace(folder)));
+            Button release = button(t("freeSpace"), "secondary", () -> freeSpace(folder));
+            release.setDisable(folder.paused());
+            actions.getChildren().add(release);
         }
         content.getChildren().add(actions);
         return content;

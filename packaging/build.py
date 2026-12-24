@@ -58,23 +58,12 @@ args = common + ["--type", "app-image", "--input", str(app), "--dest", str(nativ
                  "--icon", str(icon)]
 if system == "Darwin":
     args += ["--mac-package-identifier", "io.panas.drive"]
+    if platform.machine() == "x86_64":
+        args += ["--java-options", "-Dprism.order=sw"]
 subprocess.run(args, check=True)
 launcher = image / {"Windows": name + ".exe", "Darwin": "Contents/MacOS/" + name, "Linux": "bin/" + name}[system]
 smoke = ["xvfb-run", "-a"] if system == "Linux" else []
-try:
-    env = os.environ.copy()
-    if system == "Darwin":
-        env["JAVA_TOOL_OPTIONS"] = "-Dprism.order=sw -Djavafx.verbose=true"
-    subprocess.run(smoke + [str(launcher), "--smoke-test"], check=True, timeout=90, env=env)
-except subprocess.CalledProcessError:
-    if system == "Darwin":
-        import time
-        subprocess.run(["lldb", "--batch", "-o", "run", "-k", "bt", "--", str(launcher), "--smoke-test"],
-                       timeout=60, check=False)
-        time.sleep(5)
-        for report in (Path.home() / "Library/Logs/DiagnosticReports").glob("PaNas Drive*.ips"):
-            print(report.read_text()[:7500])
-    raise
+subprocess.run(smoke + [str(launcher), "--smoke-test"], check=True, timeout=90)
 for kind in sys.argv[1:] or formats:
     assert kind in formats
     out = target / ("installer-" + kind)

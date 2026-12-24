@@ -88,6 +88,7 @@ final class Settings {
         Path path = folder.local();
         boolean same = old != null && old.folder().local().equals(path);
         if (!path.isAbsolute() || !path.equals(path.normalize()) || overlaps(home, path)
+                || path.getParent() == null && !windowsMount(folder)
                 || folder.name().isBlank() || folder.limitKiB() < 0
                 || folder.onDemand() && folder.mode() == Mode.UPLOAD
                 || folder.excludes().stream().anyMatch(p -> !LocalFiles.valid(p))) {

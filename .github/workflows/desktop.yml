@@ -43,10 +43,10 @@ jobs:
         run: mvn -B -ntp -Dpanas.test.fuse=true package
       - name: Test and build with WinFsp
         if: runner.os == 'Windows'
-        run: mvn -B -ntp "-Dpanas.test.winfsp=true" package
+        run: mvn -B -ntp "-Dpanas.test.winfsp=true" "-Dpanas.test.secrets=true" package
       - name: Test and build on macOS
         if: runner.os == 'macOS'
-        run: mvn -B -ntp package
+        run: mvn -B -ntp -Dpanas.test.secrets=true package
       - name: Start the bundled app and create installers
         run: python packaging/build.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

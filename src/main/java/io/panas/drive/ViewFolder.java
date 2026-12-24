@@ -36,12 +36,10 @@ final class ViewFolder {
     private final Button browse;
     private final boolean windows = System.getProperty("os.name").startsWith("Windows");
     private final List<Object> initial;
-    private final String id;
 
     ViewFolder(Desktop desktop, Folder current) {
         this.desktop = desktop;
         this.current = current;
-        id = current == null ? UUID.randomUUID().toString() : current.id();
         modal = new ViewModal(desktop, desktop.t(current == null ? "add" : "edit"), 640);
         name.setText(current == null ? "" : current.name());
         address.setText(current == null ? "" : current.address());
@@ -224,6 +222,7 @@ final class ViewFolder {
             modal.error(desktop.t("excludeHelp"), exclusions);
             return;
         }
+        String id = current == null ? UUID.randomUUID().toString() : current.id();
         Folder folder = new Folder(id, name.getText().strip(), address.getText().strip(), localPath(),
                 demand.isSelected(), direction.getValue(), excluded, speed, current != null && current.paused());
         String auth = token.getText().strip();
