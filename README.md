@@ -54,4 +54,10 @@ Use JDK 25, Maven, Python 3 and the native packaging tools for your OS. Run each
 
 To run the Linux mount tests, use `mvn -Dpanas.test.fuse=true test` with access to /dev/fuse. On Windows use `mvn "-Dpanas.test.winfsp=true" test` with WinFsp installed. The packaging script opens a temporary test window using the bundled runtime before it creates installers. CI builds each target on its own OS. Artifacts are in `target/release`.
 
+## Publish a release
+
+Set the project version in `pom.xml` to a new three-part version and merge the pull request into `main`. GitHub Actions builds and tests all platforms, tags the tested commit and publishes the six installers with `SHA256SUMS`. Pull requests and manual dispatches only build and test. A push to a matching version tag also supports the existing release process.
+
+A repeat build leaves published versions intact. If an upload fails, rerun the failed job on the original commit to finish the draft.
+
 See [LICENSE](LICENSE) and [NOTICE](NOTICE) for the terms covering original code. Bundled dependencies retain their own licenses.
