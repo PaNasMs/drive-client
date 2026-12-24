@@ -119,7 +119,7 @@ final class MountFilesystem extends FuseStubFS {
         IOException failure = null;
         for (Handle handle : handles.values()) {
             try {
-                handle.channel().close();
+                handle.close();
             } catch (IOException closeFailure) {
                 if (failure == null) {
                     failure = closeFailure;
@@ -147,7 +147,7 @@ final class MountFilesystem extends FuseStubFS {
 
     boolean busy(String path) {
         return handles.values().stream().anyMatch(handle ->
-                path.isEmpty() || handle.path().equals(path) || handle.path().startsWith(path + "/"));
+                path.isEmpty() || handle.path.equals(path) || handle.path.startsWith(path + "/"));
     }
 
     @Override
@@ -219,11 +219,11 @@ final class MountFilesystem extends FuseStubFS {
             if (directory(relative)) {
                 return -ErrorCodes.EISDIR();
             }
-            Path local = drive.hydrate(relative);
-            FileChannel channel = writable
-                    ? FileChannel.open(local, StandardOpenOption.READ, StandardOpenOption.WRITE)
-                    : FileChannel.open(local, StandardOpenOption.READ);
-            register(relative, info, channel, writable);
+            if (!exists(relative)) {
+                return -ErrorCodes.ENOENT();
+            }
+            // WinFsp also opens a handle to query attributes. Only content I/O should fetch bytes.
+            register(relative, info, null, writable);
             return 0;
         });
     }
@@ -273,11 +273,11 @@ final class MountFilesystem extends FuseStubFS {
             return -ErrorCodes.EROFS();
         }
         return withHandle(info, handle -> {
-            if (!handle.writable()) {
+            if (!handle.writable) {
                 return -ErrorCodes.EBADF();
             }
             synchronized (drive) {
-                long position = handle.append() ? handle.channel().size() : offset;
+                long position = handle.append ? handle.channel().size() : offset;
                 byte[] data = new byte[(int) Math.min(size, BUFFER_SIZE)];
                 int transferred = 0;
                 while (transferred < size) {
@@ -301,7 +301,7 @@ final class MountFilesystem extends FuseStubFS {
             Handle handle = handles.get(id);
             if (handle != null) {
                 try {
-                    handle.channel().close();
+                    handle.close();
                 } finally {
                     handles.remove(id);
                 }
@@ -313,7 +313,9 @@ final class MountFilesystem extends FuseStubFS {
     @Override
     public int fsync(String path, int dataOnly, FuseFileInfo info) {
         return withHandle(info, handle -> {
-            handle.channel().force(dataOnly == 0);
+            if (handle.file != null) {
+                handle.file.force(dataOnly == 0);
+            }
             return 0;
         });
     }
@@ -337,7 +339,7 @@ final class MountFilesystem extends FuseStubFS {
             return -ErrorCodes.EROFS();
         }
         return withHandle(info, handle -> {
-            if (!handle.writable()) {
+            if (!handle.writable) {
                 return -ErrorCodes.EBADF();
             }
             synchronized (drive) {
@@ -503,7 +505,41 @@ final class MountFilesystem extends FuseStubFS {
         }
     }
 
-    private record Handle(String path, FileChannel channel, boolean writable, boolean append) {}
+    private final class Handle implements AutoCloseable {
+        private final String path;
+        private final boolean writable;
+        private final boolean append;
+        private volatile FileChannel file;
+
+        Handle(String path, FileChannel file, boolean writable, boolean append) {
+            this.path = path;
+            this.file = file;
+            this.writable = writable;
+            this.append = append;
+        }
+
+        FileChannel channel() throws IOException {
+            if (file == null) {
+                synchronized (drive) {
+                    if (file == null) {
+                        Path local = drive.hydrate(path);
+                        file = writable
+                                ? FileChannel.open(local, StandardOpenOption.READ, StandardOpenOption.WRITE,
+                                        LinkOption.NOFOLLOW_LINKS)
+                                : FileChannel.open(local, StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS);
+                    }
+                }
+            }
+            return file;
+        }
+
+        @Override
+        public void close() throws IOException {
+            if (file != null) {
+                file.close();
+            }
+        }
+    }
 
     @FunctionalInterface
     private interface Operation {

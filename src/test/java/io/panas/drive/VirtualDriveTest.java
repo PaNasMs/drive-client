@@ -90,8 +90,9 @@ class VirtualDriveTest {
             assertEquals(0, callbacks.open("/online.txt", info));
             try {
                 assertTrue(callbacks.busy("online.txt"));
-                assertEquals(1, downloads.get());
+                assertEquals(0, downloads.get());
                 assertEquals(3, callbacks.read("/online.txt", buffer, 3, 1, info));
+                assertEquals(1, downloads.get());
                 byte[] slice = new byte[3];
                 buffer.get(0, slice, 0, slice.length);
                 assertArrayEquals("emo".getBytes(StandardCharsets.UTF_8), slice);

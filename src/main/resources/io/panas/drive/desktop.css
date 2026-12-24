@@ -88,3 +88,5 @@
 .modal { -fx-background-color: -panel; -fx-padding: 16 24 24; }
 .modal-body { -fx-padding: 4 2; }
 .info-box { -fx-padding: 16; -fx-background-color: -inset; -fx-background-radius: 18; }
+.combo-box { -fx-padding: 0 8; }
+.combo-box > .list-cell { -fx-background-color: transparent; -fx-padding: 8 10; -fx-text-fill: -ink; }

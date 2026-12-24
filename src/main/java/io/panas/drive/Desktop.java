@@ -86,7 +86,7 @@ final class Desktop {
             stage.setTitle("PaNas Drive");
             stage.setMinWidth(395);
             stage.setMinHeight(425);
-            narrow = true;
+            narrow = scene.getWidth() < 900;
             scene.widthProperty().addListener((property, oldWidth, width) -> {
                 boolean compact = width.doubleValue() < 900;
                 if (compact != narrow) {
@@ -239,7 +239,9 @@ final class Desktop {
             selectedId = picker.getValue().id();
             render();
         });
-        content.getChildren().add(field(t("connected"), picker, ""));
+        if (folders.size() > 1) {
+            content.getChildren().add(field(t("connected"), picker, ""));
+        }
 
         state = label("", "section-title");
         detail = label("", "muted");
@@ -262,7 +264,16 @@ final class Desktop {
             backend.sync(folder.id());
             refresh();
         });
-        FlowPane actions = new FlowPane(8, 8, sync,
+        Button open = button(t("openFolder"), "secondary", () -> runPage(() -> {
+            if (!java.awt.Desktop.isDesktopSupported() || !java.awt.Desktop.getDesktop().isSupported(Action.OPEN)
+                    || !java.nio.file.Files.isDirectory(folder.local())) {
+                throw new java.io.IOException("missing");
+            }
+            java.awt.Desktop.getDesktop().open(folder.local().toFile());
+            return null;
+        }, ignored -> refresh()));
+        open.setDisable(folder.onDemand() && folder.paused());
+        FlowPane actions = new FlowPane(8, 8, open, sync,
                 button(t(folder.paused() ? "resume" : "pause"), "secondary", () ->
                         runPage(() -> {
                             backend.pause(folder.id(), !folder.paused());
