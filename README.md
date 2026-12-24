@@ -30,7 +30,7 @@ Use **Edit connection**. Close open files, resume the connection and let pending
 
 - **Full copy to files on demand.** The client moves the local tree into a cache. Files you already have stay available offline while the client is running. Newly listed files download on first open. Linux and macOS can keep the same path. Windows needs a free drive letter.
 - **Files on demand to full copy.** The cache becomes the local tree. The client downloads missing files in the background. Allow space for the full selection. On Windows choose an empty folder. On Linux and macOS you can keep the same path.
-- **Free up space.** This separate action checks the NAS, then removes unchanged, synced copies from the cache. It never requests deletion on the NAS. The next open downloads the file again. The virtual folder is briefly unavailable during cleanup.
+- **Free up space.** This separate action checks the NAS, then removes unchanged, synced copies from the cache. It never requests deletion on the NAS. The next open downloads the file again. New opens wait during cleanup.
 
 The virtual view uses a mounted filesystem. It downloads whole files when applications open them, including previewers and indexers. Closing an editor can trigger an upload. Exclusions stop sync, and existing local files can remain on disk. A disconnected mount has no online access. Keep the client running to see cached files through the virtual folder.
 

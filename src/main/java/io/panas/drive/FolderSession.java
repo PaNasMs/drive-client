@@ -243,13 +243,10 @@ final class FolderSession implements AutoCloseable {
             status = new Status(reason(failure), "", false, 0, 0, status.lastSync());
             throw failure;
         }
-        checkUnused();
-        mount.close();
-        mount = null;
-        try {
+        // Keep the virtual drive mounted while excluding concurrent opens.
+        synchronized (mount) {
+            checkUnused();
             return engine.freeSpace();
-        } finally {
-            open();
         }
     }
 

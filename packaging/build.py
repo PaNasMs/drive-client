@@ -48,16 +48,28 @@ options = {"Windows": ["--win-menu", "--win-shortcut", "--win-per-user-install",
 modules = ("java.base,java.desktop,java.net.http,java.logging,java.naming,java.prefs,java.sql,"
            "java.management,java.security.jgss,jdk.crypto.ec,jdk.unsupported,jdk.unsupported.desktop,"
            "jdk.zipfs,jdk.localedata,jdk.charsets,jdk.security.auth")
+fx = [path for path in app.glob("javafx-*.jar") if path.stat().st_size > 1024]
+assert len(fx) == 3
 args = common + ["--type", "app-image", "--input", str(app), "--dest", str(native),
                  "--main-jar", f"drive-client-{version}.jar", "--main-class", "io.panas.drive.Launcher",
-                 "--add-modules", modules, "--java-options", "--enable-native-access=ALL-UNNAMED",
+                 "--module-path", os.pathsep.join(map(str, fx)), "--add-modules", modules + ",javafx.controls",
+                 "--java-options", "--add-modules=javafx.controls",
+                 "--java-options", "--enable-native-access=ALL-UNNAMED,javafx.graphics",
                  "--icon", str(icon)]
 if system == "Darwin":
     args += ["--mac-package-identifier", "io.panas.drive"]
 subprocess.run(args, check=True)
 launcher = image / {"Windows": name + ".exe", "Darwin": "Contents/MacOS/" + name, "Linux": "bin/" + name}[system]
 smoke = ["xvfb-run", "-a"] if system == "Linux" else []
-subprocess.run(smoke + [str(launcher), "--smoke-test"], check=True, timeout=90)
+try:
+    subprocess.run(smoke + [str(launcher), "--smoke-test"], check=True, timeout=90)
+except subprocess.CalledProcessError:
+    if system == "Darwin":
+        import time
+        time.sleep(5)
+        for report in (Path.home() / "Library/Logs/DiagnosticReports").glob("PaNas Drive*.ips"):
+            print(report.read_text()[:7500])
+    raise
 for kind in sys.argv[1:] or formats:
     assert kind in formats
     out = target / ("installer-" + kind)

@@ -61,7 +61,13 @@ public final class Launcher {
             stage.getIcons().add(new Image(Launcher.class.getResource("/icon.png").toExternalForm()));
             if (smoke) {
                 desktop.show();
-                Platform.runLater(Platform::exit);
+                javafx.animation.PauseTransition shown = new javafx.animation.PauseTransition(
+                        javafx.util.Duration.seconds(1));
+                shown.setOnFinished(event -> {
+                    stage.hide();
+                    Platform.exit();
+                });
+                shown.play();
                 return;
             }
             scheduler.scheduleWithFixedDelay(() -> {

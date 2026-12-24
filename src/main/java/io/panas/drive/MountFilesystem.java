@@ -79,6 +79,14 @@ final class MountFilesystem extends FuseStubFS {
         });
         try {
             ready.get(15, TimeUnit.SECONDS);
+            if (platform == jnr.ffi.Platform.OS.WINDOWS) {
+                for (int attempt = 0; !Files.isDirectory(drive.mount); attempt++) {
+                    if (attempt == 100 || !worker.isAlive()) {
+                        throw new IOException("WinFsp did not publish the drive");
+                    }
+                    Thread.sleep(50);
+                }
+            }
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new IOException("Interrupted while mounting " + drive.mount, interrupted);
