@@ -1,0 +1,78 @@
+name: Desktop
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, windows-2025, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Install Linux test and packaging tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb fakeroot rpm libfuse2t64 fuse3 libgtk-3-0t64 libsecret-tools
+      - name: Install Windows filesystem driver for the mount test
+        if: runner.os == 'Windows'
+        run: choco install winfsp -y --no-progress
+      - name: Checkstyle
+        if: runner.os == 'Linux'
+        run: mvn -B -ntp checkstyle:check
+      - name: PMD
+        if: runner.os == 'Linux'
+        run: mvn -B -ntp pmd:check
+      - name: Test and build with FUSE
+        if: runner.os == 'Linux'
+        run: mvn -B -ntp -Dpanas.test.fuse=true package
+      - name: Test and build with WinFsp
+        if: runner.os == 'Windows'
+        run: mvn -B -ntp "-Dpanas.test.winfsp=true" package
+      - name: Test and build on macOS
+        if: runner.os == 'macOS'
+        run: mvn -B -ntp package
+      - name: Start the bundled app and create installers
+        run: python packaging/build.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: desktop-${{ matrix.runner }}
+          path: target/release/*
+          if-no-files-found: error
+  release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+          path: packages
+      - name: Publish the tested installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: packages
+        run: |
+          test "$(find . -type f | wc -l)" -eq 6
+          sha256sum PaNas-* > SHA256SUMS
+          printf 'Source commit %s\nBuild %s/actions/runs/%s\n' "$GITHUB_SHA" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > ../notes
+          printf '\nSee the [installation guide](https://github.com/%s/blob/%s/README.md) for filesystem drivers and platform limitations. The installers lack platform code signatures.\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" >> ../notes
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --title "PaNas Drive ${GITHUB_REF_NAME#v}" --notes-file ../notes PaNas-* SHA256SUMS
